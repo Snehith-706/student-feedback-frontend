@@ -1,66 +1,35 @@
-import React, { useState } from 'react';
-import { loadData, saveData } from '../../storage.js';
+import React from 'react';
 
 export function AdminSettings() {
-  const [data, setData] = useState(() => loadData());
-  const [message, setMessage] = useState('');
-
-  function update(next) {
-    setData(next);
-    saveData(next);
-  }
-
-  function resetFeedback() {
-    setMessage('');
-    update({
-      ...data,
-      feedback: []
-    });
-    setMessage('All feedback responses cleared.');
-  }
-
-  function resetAll() {
-    setMessage('');
-    update({
-      ...data,
-      courses: [],
-      questionsByCourse: {},
-      feedback: []
-    });
-    setMessage('All courses, forms, and feedback cleared.');
-  }
-
   return (
     <div className="page">
       <div className="page-header">
         <h1>Settings</h1>
-        <p className="muted">Utilities for demo and maintenance (local-only storage).</p>
+        <p className="muted">Database Management Information</p>
       </div>
 
       <div className="card">
         <div className="settings-grid">
           <div className="settings-item">
-            <div className="settings-title">Clear feedback only</div>
+            <div className="settings-title">Database Administration</div>
             <div className="settings-sub muted">
-              Removes all student submissions but keeps courses and question sets.
+              The application is now connected to a live MySQL production database. The legacy local-storage reset tools have been disabled to prevent accidental data loss. To perform data wipes, please interface directly with the MySQL server or backend APIs.
             </div>
-            <button type="button" className="btn ghost" onClick={resetFeedback}>
-              Clear feedback
+            <button type="button" className="btn ghost" disabled>
+              Clear feedback (Disabled)
             </button>
           </div>
 
           <div className="settings-item">
-            <div className="settings-title">Reset everything</div>
+            <div className="settings-title">Full Reset</div>
             <div className="settings-sub muted">
-              Clears courses, forms, and all feedback. User accounts remain.
+              Reset functions are currently disabled via the frontend for security reasons.
             </div>
-            <button type="button" className="btn ghost" onClick={resetAll}>
-              Reset all data
+            <button type="button" className="btn ghost" disabled>
+              Reset all data (Disabled)
             </button>
           </div>
         </div>
-
-        {message && <p className="success">{message}</p>}
       </div>
     </div>
   );

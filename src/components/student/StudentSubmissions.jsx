@@ -1,32 +1,38 @@
-import React, { useMemo, useState } from 'react';
-import { loadData } from '../../storage.js';
-import { useAuth } from '../../AuthProvider.jsx';
+import React, { useEffect, useState } from 'react';
+import { studentService } from '../../api/studentService';
 
 export function StudentSubmissions() {
-  const { user } = useAuth();
-  const [data] = useState(() => loadData());
+  const [submissions, setSubmissions] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const rows = useMemo(() => {
-    const mine = (data.feedback || []).filter(f => f.studentId === user?.id);
-    return mine
-      .slice()
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-      .map(f => {
-        const course = data.courses.find(c => c.id === f.courseId);
-        return {
-          id: f.id,
-          course: course?.name || 'Unknown course',
-          submitted: f.createdAt ? new Date(f.createdAt).toLocaleString() : '—',
-          answers: (f.answers || []).length
-        };
-      });
-  }, [data.courses, data.feedback, user?.id]);
+  useEffect(() => {
+    async function fetchSubmissions() {
+      try {
+        const res = await studentService.getSubmissions();
+        setSubmissions(res);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchSubmissions();
+  }, []);
+
+  const rows = [...submissions].sort((a,b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || ''))).map(s => ({
+    id: s.id,
+    course: s.courseId ? `Course ID: ${s.courseId}` : 'Unknown course', // In a real app we would join with courses
+    submitted: s.submittedAt ? new Date(s.submittedAt).toLocaleString() : '—',
+    answers: (s.answers || []).length
+  }));
+
+  if (loading) return <div className="page"><p>Loading submissions...</p></div>;
 
   return (
     <div className="page">
       <div className="page-header">
         <h1>My submissions</h1>
-        <p className="muted">Your feedback entries stored in this browser.</p>
+        <p className="muted">Your feedback entries securely retrieved from the database.</p>
       </div>
 
       <div className="card">
@@ -35,7 +41,7 @@ export function StudentSubmissions() {
         ) : (
           <div className="table">
             <div className="trow thead">
-              <div>Course</div>
+              <div>Course Reference</div>
               <div>Submitted</div>
               <div>Answers</div>
             </div>

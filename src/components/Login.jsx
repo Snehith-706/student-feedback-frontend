@@ -1,125 +1,122 @@
-import React, { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../AuthProvider.jsx';
 
 export function Login() {
-  const { login, isAuthenticated, role } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const from = location.state?.from;
-  const [activeRole, setActiveRole] = useState('student');
+  const [role, setRole] = useState('student');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const helper = useMemo(() => {
-    if (activeRole === 'admin') {
-      return {
-        label: 'Admin email',
-        placeholder: 'admin@college.edu',
-        demo: 'Demo: admin@college.edu / admin123'
-      };
+  const { login, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const from = location.state?.from?.pathname || (role === 'admin' ? '/admin' : '/student');
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(from, { replace: true });
     }
-    return {
-      label: 'Student ID',
-      placeholder: '21CS001',
-      demo: 'Demo: 21CS001 / student123'
-    };
-  }, [activeRole]);
+  }, [isAuthenticated, navigate, from]);
 
-  function handleSubmit(e) {
+  useEffect(() => {
+    if (location.state?.message) {
+      setSuccess(location.state.message);
+    }
+  }, [location]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
+    setIsSubmitting(true);
 
-    const res = login({ role: activeRole, identifier, password });
-    if (!res.ok) {
-      setError(res.error || 'Login failed');
-      return;
+    try {
+      const result = await login({ role, identifier, password });
+      if (!result.ok) {
+        setError(result.error);
+      }
+    } catch (err) {
+      setError('An unexpected error occurred. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const fallback = activeRole === 'admin' ? '/admin' : '/student';
-    navigate(from || fallback, { replace: true });
-  }
-
-  if (isAuthenticated) {
-    return (
-      <div className="auth-wrap">
-        <div className="card auth-card">
-          <h1>Already signed in</h1>
-          <p className="muted">You are signed in as {role}.</p>
-          <div className="auth-actions">
-            <Link to={role === 'admin' ? '/admin' : '/student'} className="btn primary">
-              Continue
-            </Link>
-            <Link to="/" className="btn ghost">
-              Home
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  };
 
   return (
-    <div className="auth-wrap">
-      <div className="card auth-card">
-        <div className="auth-head">
-          <div className="login-badge">🔒</div>
-          <div className="auth-title">
-            <h1>System Authentication</h1>
-            <p className="muted">Access your institutional dashboard and course evaluations.</p>
-          </div>
-        </div>
+    <div className="auth-container">
+      <div className="auth-card">
+        <h1 className="auth-title">Welcome back</h1>
+        <p className="auth-subtitle">Sign in to continue to Student Feedback System.</p>
 
-        <div className="segmented">
-          <button
+        <div className="role-switcher">
+          <button 
             type="button"
-            className={activeRole === 'student' ? 'seg-btn active' : 'seg-btn'}
-            onClick={() => setActiveRole('student')}
+            className={role === 'student' ? 'active' : ''} 
+            onClick={() => { setRole('student'); setError(''); }}
           >
             Student
           </button>
-          <button
+          <button 
             type="button"
-            className={activeRole === 'admin' ? 'seg-btn active' : 'seg-btn'}
-            onClick={() => setActiveRole('admin')}
+            className={role === 'admin' ? 'active' : ''} 
+            onClick={() => { setRole('admin'); setError(''); }}
           >
             Administrator
           </button>
         </div>
 
-        <form className="form" onSubmit={handleSubmit}>
-          <label className="field">
-            <span>Institutional email</span>
+        {success && <div className="alert success">{success}</div>}
+        {error && <div className="alert danger">{error}</div>}
+
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <div className="field">
+            <label htmlFor="identifier">{role === 'student' ? 'Student ID or Email' : 'Email Address'}</label>
             <input
+              id="identifier"
               type="text"
+              required
               value={identifier}
               onChange={e => setIdentifier(e.target.value)}
-              placeholder={helper.placeholder}
-              required
-              autoComplete="username"
+              placeholder={role === 'student' ? 'e.g. 21CS001 or name@edu' : 'admin@college.edu'}
             />
-          </label>
-          <label className="field">
-            <span>Security key</span>
+          </div>
+
+          <div className="field">
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+               <label htmlFor="password">Password</label>
+               <Link to="/forgot-password" style={{ fontSize: '0.875rem', color: 'var(--primary)' }}>Forgot password?</Link>
+            </div>
             <input
+              id="password"
               type="password"
+              required
               value={password}
               onChange={e => setPassword(e.target.value)}
-              placeholder="Enter password"
-              required
-              autoComplete="current-password"
+              placeholder="••••••••"
             />
-          </label>
-          {error && <div className="error-banner">{error}</div>}
-          <button className="btn primary full" type="submit">
-            {activeRole === 'admin' ? 'SIGN IN TO ADMIN PORTAL' : 'SIGN IN TO STUDENT PORTAL'}
+          </div>
+
+          <button className="btn primary full" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Signing in...' : 'Sign in'}
           </button>
-          <p className="muted-small">{helper.demo}</p>
         </form>
+
+        <p className="auth-footer">
+          Don't have an account? <Link to="/register">Create one</Link>
+        </p>
+
+        <div style={{ marginTop: '2rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+          <p className="muted" style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>Demo Credentials:</p>
+          <div style={{ fontSize: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', color: 'var(--muted)' }}>
+            <p><strong>Admin:</strong> admin@college.edu / admin123</p>
+            <p><strong>Student:</strong> 21CS001 / student123</p>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
-

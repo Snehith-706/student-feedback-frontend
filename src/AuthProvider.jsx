@@ -1,56 +1,55 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { clearSession, loadSession, saveSession } from './auth.js';
-import { findUserByIdentifier, getUserById, loadData } from './storage.js';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { authService } from './api/authService';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(() => loadSession());
   const [user, setUser] = useState(() => {
-    if (!session?.userId) return null;
-    const data = loadData();
-    return getUserById(data, session.userId);
+    const cached = localStorage.getItem('user');
+    return cached ? JSON.parse(cached) : null;
+  });
+  
+  const [session, setSession] = useState(() => {
+    return localStorage.getItem('token') ? { role: user?.role } : null;
   });
 
-  useEffect(() => {
-    if (!session) {
-      setUser(null);
-      return;
-    }
-    const data = loadData();
-    const nextUser = getUserById(data, session.userId);
-    setUser(nextUser);
-  }, [session]);
-
-  const value = useMemo(() => {
-    function login({ role, identifier, password }) {
-      const data = loadData();
-      const found = findUserByIdentifier(data, role, identifier);
-      if (!found) return { ok: false, error: 'Invalid credentials' };
-      if (found.password !== password) return { ok: false, error: 'Invalid credentials' };
-
-      const nextSession = { userId: found.id, role: found.role };
-      saveSession(nextSession);
-      setSession(nextSession);
-      setUser(found);
+  const login = async ({ role, identifier, password }) => {
+    try {
+      // Role doesn't need to be strictly checked client-side initially since API handles it,
+      // but if we want to add constraints we could. Let backend decide.
+      const response = await authService.login({
+        email: identifier,
+        password
+      });
+      // Backend wraps the AuthResponse in a ResponseDto which has its own 'data' property
+      const data = response.data || response; // AuthResponse
+      
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data));
+      setUser(data);
+      setSession({ role: data.role });
+      
       return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.message || 'Invalid credentials' };
     }
+  };
 
-    function logout() {
-      clearSession();
-      setSession(null);
-      setUser(null);
-    }
+  const logout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setSession(null);
+    setUser(null);
+  };
 
-    return {
-      session,
-      user,
-      login,
-      logout,
-      isAuthenticated: Boolean(session && user),
-      role: session?.role || null
-    };
-  }, [session, user]);
+  const value = {
+    session,
+    user,
+    login,
+    logout,
+    isAuthenticated: Boolean(session && user),
+    role: session?.role || null
+  };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -60,4 +59,3 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
-

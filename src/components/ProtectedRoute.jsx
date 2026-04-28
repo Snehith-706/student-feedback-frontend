@@ -10,7 +10,8 @@ export function ProtectedRoute({ requiredRole, children }) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  if (requiredRole && role !== requiredRole) {
+  const normalizedRole = role?.toLowerCase().replace('role_', '');
+  if (requiredRole && normalizedRole !== requiredRole.toLowerCase()) {
     return <Navigate to="/" replace />;
   }
 

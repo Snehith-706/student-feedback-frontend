@@ -1,52 +1,186 @@
-## Student Feedback & Evaluation System (FSAD-PS33)
+# Student Feedback System
 
-This is a single-page React web application that implements a **student feedback and evaluation system** based on your prototype and the FSAD-PS33 problem statement. All data is stored in **`localStorage`**, so you can run and demonstrate the project without any backend.
+A complete full-stack web application for collecting and analyzing student feedback on courses and instructors.
 
-### Features
+## Features
 
-- **Role-based flows**
-  - **Admin** (teacher/institution):
-    - Create and manage courses (name, code, instructor).
-    - Auto-generate a basic feedback form for each course.
-    - Add / remove questions (rating 1–5 or free-text).
-    - View per-course analytics: total responses, average ratings, and student comments.
-  - **Student**:
-    - Select a course and submit feedback via the configured form.
-    - Optionally enter their name (stored alongside responses).
-    - View **aggregated results** per course (average ratings, total responses).
+### Student Features
+- Register/Login with email verification
+- Submit feedback for enrolled courses
+- View aggregated results and analytics
+- Update profile and change password
+- Responsive modern UI
 
-- **Local storage**
-  - All courses, feedback forms, and responses are persisted in the browser using `window.localStorage` under a single key: `sfes_data_v1`.
-  - Refreshing the page does **not** clear data; clearing browser storage resets the app.
+### Admin Features
+- Secure admin registration with secret key
+- Create and manage courses
+- Design custom feedback forms with multiple question types
+- View detailed response analytics
+- Manage user accounts
+- Email notifications for new registrations
 
-### Tech stack
+### Technical Features
+- JWT-based authentication
+- Role-based access control
+- Email verification and password reset
+- MySQL database persistence
+- RESTful API architecture
+- Responsive design
+- Real-time form validation
 
-- **React 18**
-- **React Router** for routing between Home / Admin / Student / Results.
-- **Vite** for fast development and bundling.
-- Plain CSS for a modern dashboard-style UI.
+## Tech Stack
 
-### Project structure (key files)
+### Backend
+- Java 17
+- Spring Boot 3.2
+- Spring Security + JWT
+- Spring Data JPA
+- MySQL Database
+- JavaMail Sender
+- Lombok
 
-- `index.html` – HTML entry point.
-- `vite.config.mjs` – Vite configuration.
-- `src/main.jsx` – React entry.
-- `src/App.jsx` – Layout + routing + role landing page.
-- `src/storage.js` – Local storage data model (courses, questions, feedback).
-- `src/components/AdminDashboard.jsx` – Admin course management and analytics.
-- `src/components/StudentDashboard.jsx` – Student feedback form.
-- `src/components/StudentResults.jsx` – Aggregated results view.
-- `src/styles.css` – Global styling and layout.
+### Frontend
+- React 18
+- React Router 6
+- Axios for API calls
+- Modern CSS with glassmorphism
+- Responsive design
 
-### How to run
+## Prerequisites
 
-1. Open a terminal in the project root:
+- Java 17 or higher
+- MySQL 8.0 or higher
+- Node.js 18+ and npm
+- Maven 3.6+
 
-   ```bash
-   cd path/to/fsdpro
-   ```
+## Database Setup
 
-2. Install dependencies:
+1. Install MySQL and create a database:
+```sql
+CREATE DATABASE student_feedback_db;
+```
+
+2. Update connection details in `backend/src/main/resources/application.properties`:
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/student_feedback_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
+spring.datasource.username=root
+spring.datasource.password=Sivasai@123
+```
+
+## Backend Setup
+
+1. Navigate to backend directory:
+```bash
+cd backend
+```
+
+2. Run the application:
+```bash
+./mvnw spring-boot:run
+```
+
+The backend will start on `http://localhost:8080`
+
+## Frontend Setup
+
+1. Install dependencies:
+```bash
+npm install
+```
+
+2. Start development server:
+```bash
+npm run dev
+```
+
+The frontend will start on `http://localhost:5173`
+
+## Default Users
+
+### Admin
+- Email: admin@college.edu
+- Password: admin123
+
+### Students
+- Email: 21CS001@college.edu / Password: student123
+- Email: 21CS002@college.edu / Password: student123
+
+## API Endpoints
+
+### Authentication
+- `POST /api/auth/register/student` - Student registration
+- `POST /api/auth/register/admin` - Admin registration
+- `POST /api/auth/login` - User login
+- `GET /api/auth/verify-email` - Email verification
+
+### Student APIs
+- `GET /api/student/dashboard` - Dashboard data
+- `GET /api/student/courses` - Available courses
+- `GET /api/student/forms/{courseId}` - Feedback form for course
+- `POST /api/student/feedback/submit` - Submit feedback
+- `GET /api/student/results/{courseId}` - View results
+- `GET /api/student/submissions` - User's submissions
+
+### Admin APIs
+- `GET /api/admin/dashboard` - Admin dashboard
+- `GET /api/admin/courses` - Manage courses
+- `POST /api/admin/courses` - Create course
+- `PUT /api/admin/courses/{id}` - Update course
+- `DELETE /api/admin/courses/{id}` - Delete course
+- `GET /api/admin/responses` - View responses
+- `GET /api/admin/analytics` - Analytics data
+
+## Project Structure
+
+```
+fsdpro/
+├── backend/
+│   ├── src/main/java/com/example/studentfeedback/
+│   │   ├── controller/     # REST controllers
+│   │   ├── entity/         # JPA entities
+│   │   ├── repository/     # Data repositories
+│   │   ├── service/        # Business logic
+│   │   ├── security/       # JWT security
+│   │   ├── config/         # App configuration
+│   │   └── dto/            # Data transfer objects
+│   └── src/main/resources/application.properties
+├── src/
+│   ├── api/                # API service layers
+│   ├── components/         # React components
+│   ├── AuthProvider.jsx    # Authentication context
+│   ├── App.jsx             # Main app component
+│   └── styles.css          # Global styles
+└── package.json
+```
+
+## Security Features
+
+- Password hashing with BCrypt
+- JWT token authentication
+- Role-based access control
+- CORS configuration
+- Input validation
+- SQL injection prevention
+
+## Email Configuration
+
+Update email settings in `application.properties`:
+```properties
+spring.mail.username=your-email@gmail.com
+spring.mail.password=your-app-password
+```
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Commit your changes
+4. Push to the branch
+5. Create a Pull Request
+
+## License
+
+This project is licensed under the MIT License.
 
    ```bash
    npm install

@@ -4,7 +4,12 @@ import { AdminOverview, AdminCourses, AdminCourseDetail } from './components/Adm
 import { StudentDashboard } from './components/StudentDashboard.jsx';
 import { StudentResults } from './components/StudentResults.jsx';
 import { Login } from './components/Login.jsx';
+import { Register } from './components/Register.jsx';
+import { VerifyEmail } from './components/VerifyEmail.jsx';
+import { ForgotPassword } from './components/ForgotPassword.jsx';
+import { ResetPassword } from './components/ResetPassword.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
+
 import { AppShell } from './components/AppShell.jsx';
 import { AdminShell } from './components/AdminShell.jsx';
 import { StudentShell } from './components/StudentShell.jsx';
@@ -26,19 +31,19 @@ function Home() {
         <div className="role-card">
           <h2>Admin</h2>
           <p>Create feedback forms, manage courses, and analyze responses.</p>
-          <Link to="/admin" className="btn primary">
-            Go to Admin
+          <Link to="/register/admin" className="btn primary">
+            Register as Admin
           </Link>
         </div>
         <div className="role-card">
           <h2>Student</h2>
           <p>Share feedback on your courses and view aggregated results.</p>
           <div className="role-actions">
-            <Link to="/student" className="btn primary">
-              Give Feedback
+            <Link to="/register/student" className="btn primary">
+              Register as Student
             </Link>
-            <Link to="/student/results" className="btn ghost">
-              View Results
+            <Link to="/login" className="btn ghost">
+              Login
             </Link>
           </div>
         </div>
@@ -53,6 +58,11 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register/student" element={<Register />} />
+        <Route path="/register/admin" element={<Register />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         <Route
           path="/admin"

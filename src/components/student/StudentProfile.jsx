@@ -1,67 +1,117 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../AuthProvider.jsx';
-import { loadData, saveData } from '../../storage.js';
-import { saveSession } from '../../auth.js';
+import { studentService } from '../../api/studentService';
 
 export function StudentProfile() {
-  const { user, session } = useAuth();
-  const [name, setName] = useState(user?.name || '');
-  const [password, setPassword] = useState('');
+  const { user } = useAuth();
+  const [formData, setFormData] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+  });
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  
+  useEffect(() => {
+    async function loadProfile() {
+       try {
+         const res = await studentService.getProfile();
+         setFormData({
+           fullName: res.fullName || '',
+           email: res.email || '',
+           password: ''
+         });
+       } catch(err) {
+         console.error(err);
+       }
+    }
+    loadProfile();
+  }, []);
 
-  function handleSave(e) {
+  async function handleSave(e) {
     e.preventDefault();
     setMessage('');
+    setError('');
+    setLoading(true);
+    
+    try {
+      // 1. Update basic profile info
+      await studentService.updateProfile({ 
+        fullName: formData.fullName,
+        email: formData.email 
+      });
 
-    const data = loadData();
-    const nextUsers = (data.users || []).map(u => {
-      if (u.id !== user?.id) return u;
-      return {
-        ...u,
-        name: name.trim() || u.name,
-        password: password ? password : u.password
-      };
-    });
-
-    saveData({ ...data, users: nextUsers });
-    if (session) saveSession(session);
-    setPassword('');
-    setMessage('Profile updated.');
+      // 2. Update password if provided
+      if (formData.password.trim()) {
+        await studentService.changePassword({ 
+          newPassword: formData.password 
+        });
+      }
+      
+      setFormData(prev => ({ ...prev, password: '' }));
+      setMessage('Profile updated successfully!');
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.message || 'Failed to update profile');
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <div className="page">
       <div className="page-header">
-        <h1>Profile</h1>
-        <p className="muted">Update your local demo profile details.</p>
+        <h1>Profile Settings</h1>
+        <p className="muted">Manage your personal information and security.</p>
       </div>
 
-      <div className="card">
+      <div className="card" style={{ maxWidth: '600px' }}>
         <form className="form" onSubmit={handleSave}>
-          <label className="field">
-            <span>Student ID</span>
-            <input type="text" value={user?.identifier || ''} disabled />
-          </label>
-          <label className="field">
-            <span>Name</span>
-            <input type="text" value={name} onChange={e => setName(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>Change password (optional)</span>
+          {message && <div className="alert success">{message}</div>}
+          {error && <div className="alert danger">{error}</div>}
+
+          <div className="field">
+            <label>Name</label>
+            <input 
+              type="text" 
+              required
+              value={formData.fullName} 
+              onChange={e => setFormData({ ...formData, fullName: e.target.value })} 
+              placeholder="Your full name"
+            />
+          </div>
+
+          <div className="field">
+            <label>Email Address</label>
+            <input 
+              type="email" 
+              required
+              value={formData.email} 
+              onChange={e => setFormData({ ...formData, email: e.target.value })} 
+              placeholder="name@example.com"
+            />
+          </div>
+
+          <div className="field">
+            <label>New Password (leave blank to keep current)</label>
             <input
               type="password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              placeholder="Leave blank to keep current password"
+              value={formData.password}
+              onChange={e => setFormData({ ...formData, password: e.target.value })}
+              placeholder="Minimum 6 characters"
             />
-          </label>
-          <button className="btn primary" type="submit">
-            Save changes
-          </button>
-          {message && <p className="success">{message}</p>}
+          </div>
+
+          <div style={{ marginTop: '1.5rem' }}>
+            <button className="btn primary" type="submit" disabled={loading}>
+              {loading ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
         </form>
       </div>
     </div>
   );
 }
+
 

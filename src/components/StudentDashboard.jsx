@@ -1,72 +1,97 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { loadData, saveData } from '../storage.js';
-import { useAuth } from '../AuthProvider.jsx';
+import { studentService } from '../api/studentService';
+import { publicService } from '../api/publicService';
 
 export function StudentDashboard() {
-  const { user } = useAuth();
   const location = useLocation();
-  const [data, setDataState] = useState(() => loadData());
+  const [courses, setCourses] = useState([]);
   const [selectedCourseId, setSelectedCourseId] = useState('');
+  const [activeForm, setActiveForm] = useState(null);
+  
   const [studentName, setStudentName] = useState('');
   const [answers, setAnswers] = useState({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [loadingCourses, setLoadingCourses] = useState(true);
 
-  const questions = useMemo(
-    () => (selectedCourseId ? data.questionsByCourse[selectedCourseId] || [] : []),
-    [data.questionsByCourse, selectedCourseId]
-  );
-
-  // Initialize selected course from URL (courseId query) or fallback to first course
+  // Initialize and load courses
   useEffect(() => {
-    if (selectedCourseId) return;
-    const params = new URLSearchParams(location.search);
-    const fromQuery = params.get('courseId');
-    const initialId = fromQuery || data.courses[0]?.id || '';
-    setSelectedCourseId(initialId);
-  }, [selectedCourseId, location.search, data.courses]);
+    async function loadCourses() {
+      try {
+        const res = await publicService.getCourses();
+        setCourses(res);
+        const params = new URLSearchParams(location.search);
+        let defaultId = params.get('courseId');
+        if (!defaultId && res.length > 0) {
+           defaultId = String(res[0].id);
+        }
+        if (defaultId) setSelectedCourseId(defaultId);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoadingCourses(false);
+      }
+    }
+    loadCourses();
+  }, [location.search]);
 
-  function updateData(next) {
-    setDataState(next);
-    saveData(next);
-  }
+  // Load the active feedback form when the selected course changes
+  useEffect(() => {
+    async function loadActiveForm() {
+      if (!selectedCourseId) return;
+      try {
+        const res = await studentService.getFormForCourse(selectedCourseId);
+        setActiveForm(res);
+        setAnswers({});
+      } catch (err) {
+        setActiveForm(null);
+      }
+    }
+    loadActiveForm();
+  }, [selectedCourseId]);
 
   function handleCourseChange(e) {
     setSelectedCourseId(e.target.value);
-    setAnswers({});
     setSubmitted(false);
+    setSubmitError('');
   }
 
   function handleAnswerChange(questionId, value) {
     setAnswers(prev => ({ ...prev, [questionId]: value }));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (!selectedCourseId) return;
+    if (!selectedCourseId || !activeForm) return;
 
-    const feedbackEntry = {
-      id: `${Date.now()}`,
-      courseId: selectedCourseId,
-      studentName: studentName.trim() || 'Anonymous',
-      studentId: user?.id || null,
-      createdAt: new Date().toISOString(),
-      answers: questions.map(q => ({
+    setSubmitError('');
+    try {
+      const payloadAnswers = activeForm.questions.map(q => ({
         questionId: q.id,
-        value: answers[q.id] ?? (q.type === 'rating' ? '3' : '')
-      }))
-    };
+        textAnswer: answers[q.id] ?? (q.questionType === 'RATING' ? '3' : '')
+      }));
 
-    updateData({
-      ...data,
-      feedback: [...(data.feedback || []), feedbackEntry]
-    });
-
-    setSubmitted(true);
-    setAnswers({});
+      await studentService.submitFeedback({
+        formId: activeForm.id,
+        courseId: parseInt(selectedCourseId, 10),
+        anonymousName: studentName.trim() || 'Anonymous',
+        isAnonymous: !studentName.trim(),
+        answers: payloadAnswers
+      });
+      
+      setSubmitted(true);
+      setAnswers({});
+    } catch(err) {
+      if (err.response?.data?.message) {
+        setSubmitError(err.response.data.message);
+      } else {
+        setSubmitError('Failed to submit feedback. You may have already submitted for this course.');
+      }
+    }
   }
 
-  const selectedCourse = data.courses.find(c => c.id === selectedCourseId);
+  const selectedCourse = courses.find(c => String(c.id) === String(selectedCourseId));
 
   return (
     <div className="page">
@@ -76,7 +101,9 @@ export function StudentDashboard() {
           Choose your course and share honest feedback. Your responses help improve teaching quality.
         </p>
       </div>
-      {data.courses.length === 0 ? (
+      {loadingCourses ? (
+        <div className="card"><p className="muted">Loading courses...</p></div>
+      ) : courses.length === 0 ? (
         <div className="card">
           <p className="muted">
             No courses are available yet. Ask your instructor or admin to configure courses first.
@@ -91,10 +118,10 @@ export function StudentDashboard() {
                 <option value="" disabled>
                   Choose a course
                 </option>
-                {data.courses.map(course => (
+                {courses.map(course => (
                   <option key={course.id} value={course.id}>
-                    {course.name}
-                    {course.code ? ` (${course.code})` : ''}
+                    {course.courseName}
+                    {course.courseCode ? ` (${course.courseCode})` : ''}
                   </option>
                 ))}
               </select>
@@ -109,50 +136,53 @@ export function StudentDashboard() {
               />
             </label>
 
-            {selectedCourse && questions.length > 0 && (
+            {selectedCourse && (
               <div className="question-group">
-                <h3 className="section-title">Feedback for {selectedCourse.name}</h3>
-                {questions.map(q => (
-                  <div key={q.id} className="question">
-                    <label className="field">
-                      <span>{q.text}</span>
-                      {q.type === 'rating' ? (
-                        <div className="rating-row">
-                          {[1, 2, 3, 4, 5].map(val => (
-                            <label key={val} className="rating-option">
-                              <input
-                                type="radio"
-                                name={q.id}
-                                value={val}
-                                checked={String(answers[q.id] ?? '') === String(val)}
-                                onChange={e => handleAnswerChange(q.id, e.target.value)}
-                              />
-                              <span>{val}</span>
-                            </label>
-                          ))}
-                        </div>
-                      ) : (
-                        <textarea
-                          rows={3}
-                          value={answers[q.id] ?? ''}
-                          onChange={e => handleAnswerChange(q.id, e.target.value)}
-                          placeholder="Write your suggestions..."
-                        />
-                      )}
-                    </label>
-                  </div>
-                ))}
+                <h3 className="section-title">Feedback for {selectedCourse.courseName}</h3>
+                {!activeForm ? (
+                  <p className="muted">No active feedback form available for this course right now.</p>
+                ) : (
+                  activeForm.questions.map(q => (
+                    <div key={q.id} className="question">
+                      <label className="field">
+                        <span>{q.questionText}</span>
+                        {q.questionType === 'RATING' ? (
+                          <div className="rating-row">
+                            {[1, 2, 3, 4, 5].map(val => (
+                              <label key={val} className="rating-option">
+                                <input
+                                  type="radio"
+                                  name={String(q.id)}
+                                  value={val}
+                                  checked={String(answers[q.id] ?? '') === String(val)}
+                                  onChange={e => handleAnswerChange(q.id, e.target.value)}
+                                />
+                                <span>{val}</span>
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <textarea
+                            rows={3}
+                            value={answers[q.id] ?? ''}
+                            onChange={e => handleAnswerChange(q.id, e.target.value)}
+                            placeholder="Write your suggestions..."
+                          />
+                        )}
+                      </label>
+                    </div>
+                  ))
+                )}
               </div>
             )}
 
-            <button className="btn primary" type="submit" disabled={!selectedCourseId}>
-              Submit feedback
-            </button>
-
-            {submitted && (
-              <p className="success">
-                Thank you! Your feedback has been recorded in this browser (local storage).
-              </p>
+            {submitError && <p className="success" style={{color: 'red'}}>{submitError}</p>}
+            {submitted && <p className="success">Thank you! Your feedback has been securely submitted!</p>}
+            
+            {activeForm && (
+                <button className="btn primary" type="submit" disabled={!selectedCourseId}>
+                  Submit feedback
+                </button>
             )}
           </form>
         </div>

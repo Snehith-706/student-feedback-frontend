@@ -1,34 +1,71 @@
-import React, { useMemo, useState } from 'react';
-import { loadData } from '../storage.js';
+import React, { useEffect, useMemo, useState } from 'react';
+import { studentService } from '../api/studentService';
+import { publicService } from '../api/publicService';
 
 export function StudentResults() {
-  const [data] = useState(() => loadData());
-  const [selectedCourseId, setSelectedCourseId] = useState(data.courses[0]?.id || '');
+  const [courses, setCourses] = useState([]);
+  const [selectedCourseId, setSelectedCourseId] = useState('');
+  const [activeForm, setActiveForm] = useState(null);
+  const [feedback, setFeedback] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const selectedCourse = data.courses.find(c => c.id === selectedCourseId);
-  const questions = selectedCourse ? data.questionsByCourse[selectedCourse.id] || [] : [];
-  const feedback = (data.feedback || []).filter(f => f.courseId === selectedCourseId);
+  useEffect(() => {
+    async function loadCourses() {
+      try {
+        const res = await publicService.getCourses();
+        setCourses(res);
+        if (res.length > 0) {
+          setSelectedCourseId(res[0].id);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCourses();
+  }, []);
+
+  useEffect(() => {
+    async function fetchCourseData() {
+      if (!selectedCourseId) return;
+      try {
+        const [formRes, resultsRes] = await Promise.all([
+          studentService.getFormForCourse(selectedCourseId).catch(() => ({ data: null })),
+          studentService.getResults(selectedCourseId)
+        ]);
+        setActiveForm(formRes);
+        setFeedback(resultsRes);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    fetchCourseData();
+  }, [selectedCourseId]);
+
+  const selectedCourse = courses.find(c => String(c.id) === String(selectedCourseId));
+  const questions = activeForm?.questions || [];
 
   const metrics = useMemo(() => {
-    if (!selectedCourseId || feedback.length === 0) return null;
+    if (!selectedCourseId || feedback.length === 0 || questions.length === 0) return null;
 
     const ratingTotals = {};
     const ratingCounts = {};
 
     feedback.forEach(fb => {
       fb.answers.forEach(answer => {
-        const q = questions.find(q => q.id === answer.questionId);
-        if (!q || q.type !== 'rating') return;
-        ratingTotals[q.id] = (ratingTotals[q.id] || 0) + Number(answer.value || 0);
+        const q = questions.find(q => String(q.id) === String(answer.questionId));
+        if (!q || q.questionType !== 'RATING') return;
+        ratingTotals[q.id] = (ratingTotals[q.id] || 0) + Number(answer.textAnswer || 0);
         ratingCounts[q.id] = (ratingCounts[q.id] || 0) + 1;
       });
     });
 
     const ratingSummaries = questions
-      .filter(q => q.type === 'rating')
+      .filter(q => q.questionType === 'RATING')
       .map(q => ({
         id: q.id,
-        question: q.text,
+        question: q.questionText,
         average:
           ratingCounts[q.id] && ratingCounts[q.id] > 0
             ? (ratingTotals[q.id] / ratingCounts[q.id]).toFixed(1)
@@ -42,15 +79,17 @@ export function StudentResults() {
     };
   }, [feedback, questions, selectedCourseId]);
 
+  if (loading) return <div className="page"><p>Loading results...</p></div>;
+
   return (
     <div className="page">
       <div className="page-header">
         <h1>Aggregated results</h1>
         <p className="muted">
-          View overall ratings for each course based on feedback stored in this browser.
+          View overall ratings for each course securely retrieved from the database.
         </p>
       </div>
-      {data.courses.length === 0 ? (
+      {courses.length === 0 ? (
         <div className="card">
           <p className="muted">
             No courses configured yet. Results will appear here once admins and students start using
@@ -69,17 +108,17 @@ export function StudentResults() {
               <option value="" disabled>
                 Choose a course
               </option>
-              {data.courses.map(course => (
+              {courses.map(course => (
                 <option key={course.id} value={course.id}>
-                  {course.name}
-                  {course.code ? ` (${course.code})` : ''}
+                  {course.courseName}
+                  {course.courseCode ? ` (${course.courseCode})` : ''}
                 </option>
               ))}
             </select>
           </label>
 
           {!selectedCourseId || !metrics ? (
-            <p className="muted">No feedback submitted yet for the selected course.</p>
+            <p className="muted">No feedback submitted yet for the selected course, or questions unavailable.</p>
           ) : (
             <>
               <div className="metrics-row">
